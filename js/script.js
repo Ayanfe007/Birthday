@@ -1,6 +1,7 @@
 /* ==========================================
    main.js – Birthday Page Interactivity
-   Handles: Audio player, optional video auto‑play
+   Handles: Audio player, video auto‑play, and
+   smart audio/video coexistence
    ========================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -8,22 +9,23 @@ document.addEventListener('DOMContentLoaded', () => {
   // ---------- AUDIO PLAYER ----------
   const audio = document.getElementById('bg-music');
   const playBtn = document.getElementById('play-btn');
+  const video = document.querySelector('.birthday-video');
 
+  // We'll use this to remember if the music was playing before the video interrupted.
+  let musicWasPlayingBeforeVideo = false;
+
+  // ---------- AUDIO BUTTON ----------
   if (audio && playBtn) {
-    // Set initial button state (assuming audio starts paused)
-    updateButtonState(false);
+    updateButtonState(false);  // starts paused
 
     playBtn.addEventListener('click', () => {
       if (audio.paused) {
-        // Play the audio
         audio.play().then(() => {
           updateButtonState(true);
         }).catch(err => {
-          // Autoplay might be blocked – user interaction will fix it
           console.warn('Audio play failed:', err);
         });
       } else {
-        // Pause the audio
         audio.pause();
         updateButtonState(false);
       }
@@ -41,12 +43,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
- 
-
-  
-  const video = document.querySelector('.birthday-video');
-
+  // ---------- VIDEO LOGIC ----------
   if (video) {
+    // ----- Auto‑play when visible (IntersectionObserver) -----
     const observer = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
@@ -60,7 +59,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }, { threshold: 0.6 }); // 60% visible → play
 
     observer.observe(video);
-  }
 
+    // ----- Coordinate music with video events -----
+    // When video starts playing (either by observer or manually)
+    video.addEventListener('play', () => {
+      if (audio && !audio.paused) {
+        // Remember that music was playing
+        musicWasPlayingBeforeVideo = true;
+        audio.pause();
+      }
+    });
+
+    // When video pauses (scrolls out, ends, or user pauses)
+    video.addEventListener('pause', () => {
+      if (audio && musicWasPlayingBeforeVideo) {
+        // Resume only if the music was playing before video started
+        audio.play().catch(err => console.warn('Could not resume audio:', err));
+        musicWasPlayingBeforeVideo = false; // reset flag
+      }
+    });
+  }
 
 });
